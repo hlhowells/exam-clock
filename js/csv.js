@@ -1,7 +1,8 @@
 /*
  * Exam Clock – create displays from a CSV file (one row per exam).
- * Rows with the same Display name and date share a screen; with no Display
- * name, exams are grouped by date, room and morning/afternoon.
+ * Only exams with exactly the same start time share a screen. Rows with the
+ * same Display name, date and start time go together; with no Display name,
+ * exams are grouped by date, room and start time.
  */
 (function (EC) {
   'use strict';
@@ -141,8 +142,8 @@
 
   /* ---------- rows -> displays ---------- */
 
-  function autoName(date, room, am) {
-    return (date ? EC.fmtDateShort(date) : 'No date') + ' ' + (am ? 'AM' : 'PM') + (room ? ' – ' + room : '');
+  function autoName(date, room, hm) {
+    return (date ? EC.fmtDateShort(date) : 'No date') + ' ' + hm + (room ? ' – ' + room : '');
   }
 
   CSV.convert = function (rows, defaults) {
@@ -161,7 +162,7 @@
       return { error: 'The first row must be column headings, including Start and Duration. Download the template to see the layout.' };
     }
 
-    var groups = {}, order = [], errors = [], examCount = 0;
+    var groups = {}, order = [], errors = [], examCount = 0, startsByName = {};
     for (var r = 1; r < rows.length; r++) {
       var row = rows[r], line = r + 1;
       var get = function (f) { return idx[f] == null ? '' : String(row[idx[f]] == null ? '' : row[idx[f]]).trim(); };
@@ -182,12 +183,16 @@
       if (!rest) { errors.push('Row ' + line + label + ': rest breaks “' + get('rest') + '” not recognised – use percentages, e.g. 0 or 25.'); continue; }
 
       var name = get('display'), room = get('room');
-      var am = start.h < 12;
-      var key = name ? 'n|' + name.toLowerCase() + '|' + date : 'a|' + date + '|' + room.toLowerCase() + '|' + (am ? 'AM' : 'PM');
+      var hm = EC.pad(start.h) + ':' + EC.pad(start.m);
+      var base = name ? 'n|' + name.toLowerCase() + '|' + date : 'a|' + date + '|' + room.toLowerCase();
+      var key = base + '|' + hm;
       var g = groups[key];
       if (!g) {
+        if (name) (startsByName[base] = startsByName[base] || []).push(hm);
         g = groups[key] = {
-          name: name || autoName(date, room, am),
+          base: base,
+          start: hm,
+          name: name || autoName(date, room, hm),
           date: date,
           room: room,
           centre: get('centre') || defaults.centre || '',
@@ -210,7 +215,7 @@
         board: get('board'),
         code: get('code'),
         dur: dur,
-        start: EC.pad(start.h) + ':' + EC.pad(start.m),
+        start: hm,
         rows: finishRows
       });
       examCount++;
@@ -218,9 +223,9 @@
 
     var displays = order.map(function (k) {
       var g = groups[k];
-      g.exams.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
       var d = EC.newDisplay();
-      d.name = g.name;
+      // One Display name used with different start times becomes one screen per start time.
+      d.name = startsByName[g.base] && startsByName[g.base].length > 1 ? g.name + ' (' + g.start + ')' : g.name;
       d.date = g.date;
       d.room = g.room;
       d.centre = g.centre;

@@ -68,7 +68,7 @@
   <div class="modal-box wide" role="dialog" aria-modal="true" aria-labelledby="csvTitle">
     <h2 id="csvTitle">Create displays from a CSV file</h2>
     <p>Put <b>one exam on each row</b> of a spreadsheet and save it as CSV (in Excel: <i>File &rarr; Save As &rarr; CSV UTF-8</i>).
-      Rows with the same <b>Display</b> name and date go on the same screen. If you leave Display blank, exams are grouped by date, room and morning/afternoon.</p>
+      Only exams with <b>exactly the same start time</b> share a screen: rows with the same <b>Display</b> name, date and start time go together. If you leave Display blank, exams are grouped by date, room and start time. A Display name used with different start times becomes one screen per start time, with the time added to the name.</p>
 
     <details class="csv-help">
       <summary>Columns you can use</summary>
